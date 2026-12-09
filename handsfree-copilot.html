@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>PlantOps Hands-Free Earphone Copilot</title>
+  <title>PlantOps Gemini Earphone Copilot</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: #020617; color: #f8fafc; min-height: 100vh;
-      display: flex; flex-direction: column; padding: 14px; gap: 12px;
+      display: flex; flex-direction: column; padding: 14px; gap: 10px;
     }
     .status-bar {
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
@@ -18,33 +18,39 @@
     .pill { padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 0.72rem; }
     .pill-ok { background: rgba(34,197,94,0.2); color: #86efac; }
     .pill-warn { background: rgba(245,158,11,0.2); color: #fcd34d; }
-    .pill-red { background: rgba(239,68,68,0.25); color: #fca5a5; }
-    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pill-ai { background: rgba(139,92,246,0.25); color: #ddd6fe; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
     select, input {
       width: 100%; background: #0f172a; color: #f8fafc;
-      border: 1px solid #475569; border-radius: 8px; padding: 10px; font-size: 0.92rem;
+      border: 1px solid #475569; border-radius: 8px; padding: 9px; font-size: 0.86rem;
     }
-    /* Giant Full-Thumb / Pocket-Friendly Earphone Speak Button */
     #bigSpeakBtn {
-      flex: 1; min-height: 220px; border-radius: 22px; border: 3px solid #60a5fa;
+      flex: 1; min-height: 210px; border-radius: 22px; border: 3px solid #60a5fa;
       background: radial-gradient(circle at center, #1d4ed8 0%, #0f172a 100%);
-      color: #fff; font-size: 1.45rem; font-weight: 900; cursor: pointer;
+      color: #fff; font-size: 1.32rem; font-weight: 900; cursor: pointer;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-      text-align: center; padding: 20px; transition: transform 0.1s;
+      text-align: center; padding: 18px; transition: transform 0.1s;
     }
     #bigSpeakBtn.listening {
       border-color: #f87171;
       background: radial-gradient(circle at center, #dc2626 0%, #450a0a 100%);
     }
-    #bigSpeakBtn:active { transform: scale(0.98); }
+    #bigSpeakBtn.busy {
+      border-color: #a78bfa;
+      background: radial-gradient(circle at center, #5b21b6 0%, #1e1b4b 100%);
+    }
+    #bigSpeakBtn.speaking {
+      border-color: #4ade80;
+      background: radial-gradient(circle at center, #15803d 0%, #052e16 100%);
+    }
     .log-box {
       background: #0f172a; border: 1px solid #334155; border-radius: 12px;
-      padding: 12px; font-size: 0.88rem; max-height: 210px; overflow-y: auto; line-height: 1.45;
+      padding: 12px; font-size: 0.86rem; max-height: 210px; overflow-y: auto; line-height: 1.45;
     }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .sm-btn {
       background: #1e293b; color: #f8fafc; border: 1px solid #475569;
-      border-radius: 10px; padding: 11px 8px; font-weight: 700; font-size: 0.8rem; cursor: pointer;
+      border-radius: 10px; padding: 11px 6px; font-weight: 700; font-size: 0.79rem; cursor: pointer;
     }
     .sm-btn.green { background: #14532d; border-color: #22c55e; color: #dcfce7; }
     .hidden { display: none !important; }
@@ -53,80 +59,112 @@
 </head>
 <body>
   <div class="status-bar">
-    <div><strong>PlantOps Earphone Copilot</strong></div>
-    <div style="display:flex;gap:6px;align-items:center">
+    <div><strong>PlantOps Gemini Copilot</strong></div>
+    <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
       <span id="connPill" class="pill pill-warn">Connecting...</span>
+      <span id="aiPill" class="pill pill-ai">Gemini 3.8 Ready</span>
       <span id="wakePill" class="pill pill-warn">WakeLock Off</span>
     </div>
   </div>
 
-  <!-- Optional Direct Login Panel (Only shown if opened directly without PlantOps parent tab) -->
   <div id="directAuthBox" class="log-box hidden">
-    <div style="margin-bottom:6px"><strong>Direct Mode (No Parent Workspace Tab Detected)</strong></div>
-    <input id="directUrl" placeholder="Apps Script Web App URL (ends with /exec)" style="margin-bottom:6px" />
-    <div class="controls">
-      <input id="directBadge" placeholder="Badge (e.g. 1004)" value="1004" />
+    <div style="margin-bottom:6px"><strong>Direct Mode (No Parent Workspace Tab)</strong></div>
+    <input id="directUrl" placeholder="Apps Script Web App URL (/exec)" style="margin-bottom:6px" />
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <input id="directBadge" placeholder="Badge (1004)" value="1004" />
       <input id="directPin" type="password" maxlength="4" placeholder="PIN (1234)" value="1234" />
     </div>
-    <button class="sm-btn green" style="width:100%;margin-top:8px" onclick="loginDirect()">Connect Earphone Session</button>
+    <button class="sm-btn green" style="width:100%;margin-top:8px" onclick="loginDirect()">Connect Session</button>
   </div>
 
   <div class="controls">
     <select id="langSel">
-      <option value="en">English (en-US)</option>
-      <option value="sk">Slovak (sk-SK)</option>
-      <option value="vi">Vietnamese (vi-VN)</option>
-      <option value="tl">Filipino (fil-PH)</option>
-      <option value="zh">Chinese (zh-CN)</option>
+      <option value="sk">Slovak (SK)</option>
+      <option value="en">English (EN)</option>
+      <option value="vi">Vietnamese (VN)</option>
+      <option value="tl">Filipino (PH)</option>
+      <option value="zh">Chinese (ZH)</option>
+    </select>
+    <select id="voiceSel">
+      <option value="Kore">Voice: Kore</option>
+      <option value="Puck">Voice: Puck</option>
+      <option value="Aoede">Voice: Aoede</option>
+      <option value="Zephyr">Voice: Zephyr</option>
+      <option value="Charon">Voice: Charon</option>
     </select>
     <select id="lineSel">
-      <option value="OSAI 2">OSAI 2 (Default)</option>
+      <option value="OSAI 2">OSAI 2</option>
       <option value="OSAI 1">OSAI 1</option>
     </select>
   </div>
 
   <button id="bigSpeakBtn" onclick="toggleListening()">
-    <span style="font-size:2.8rem">&#127911;</span>
+    <span style="font-size:2.6rem">&#127911;</span>
     <span id="btnLabel">TAP OR PRESS EARPHONE BUTTON TO SPEAK</span>
-    <span id="ticketBadge" style="font-size:0.85rem;color:#93c5fd">Ready for new breakdown or guidance</span>
+    <span id="ticketBadge" style="font-size:0.84rem;color:#93c5fd">Ready - Half-Duplex Echo Protection ON</span>
   </button>
 
   <div class="btn-row">
-    <button class="sm-btn" onclick="speakText(STATE.lastSpoken || 'No guidance yet.')">&#128266; Repeat</button>
+    <button class="sm-btn" onclick="replayLastAudio()">&#128266; Repeat</button>
     <button class="sm-btn" onclick="togglePocketDim()">&#127769; Pocket Dim</button>
     <button class="sm-btn green" onclick="sendQuickClose()">&#9989; Close Ticket</button>
   </div>
 
   <div id="logBox" class="log-box">
-    Ready. Tap the blue button once to activate Audio + Wake Lock + Bluetooth Earphone Play/Pause capture.
+    Ready. Tap once, speak naturally in any of the 5 languages, and pause. The mic locks automatically while Gemini thinks and speaks so there is zero echo loop or database spam.
   </div>
 
   <script>
-    const BCP47 = { en: 'en-US', sk: 'sk-SK', vi: 'vi-VN', tl: 'fil-PH', zh: 'zh-CN' };
-    const STATE = {
-      mode: 'NONE', // BRIDGE or DIRECT
-      directUrl: '', token: '',
+    var BCP47 = { en: 'en-US', sk: 'sk-SK', vi: 'vi-VN', tl: 'fil-PH', zh: 'zh-CN' };
+    var STATE = {
+      mode: 'NONE', directUrl: '', token: '',
       activeTicket: '', lastPollIso: new Date().toISOString(),
-      lastSpoken: '', listening: false, recognition: null,
-      wakeLock: null, audioCtx: null, silentAudio: null,
-      pendingReqs: {}, reqSeq: 1, pollTimer: null
+      lastSpokenText: '', lastAudioBase64: '', lastAudioMime: '',
+      phase: 'IDLE', // IDLE | LISTENING | THINKING | SPEAKING
+      recognition: null, turnCaptured: false, polling: false,
+      wakeLock: null, audioCtx: null, silentAudio: null, currentPlayer: null,
+      pendingReqs: {}, reqSeq: 1, pollTimer: null, cachedVoices: []
     };
 
-    const params = new URLSearchParams(location.search);
+    var params = new URLSearchParams(location.search);
     if (params.get('lang') && BCP47[params.get('lang')]) {
       document.getElementById('langSel').value = params.get('lang');
     }
 
+    function loadBrowserVoices() {
+      if (window.speechSynthesis) {
+        STATE.cachedVoices = window.speechSynthesis.getVoices() || [];
+      }
+    }
+    if (window.speechSynthesis) {
+      loadBrowserVoices();
+      window.speechSynthesis.onvoiceschanged = loadBrowserVoices;
+    }
+
     function logMsg(txt) {
-      const box = document.getElementById('logBox');
-      const ts = new Date().toTimeString().slice(0, 8);
-      box.innerHTML = '<div><span style="color:#64748b">[' + ts + ']</span> ' + txt.replace(/</g, '&lt;') + '</div>' + box.innerHTML;
+      var box = document.getElementById('logBox');
+      var ts = new Date().toTimeString().slice(0, 8);
+      box.innerHTML = '<div><span style="color:#64748b">[' + ts + ']</span> ' + String(txt).replace(/</g, '&lt;') + '</div>' + box.innerHTML;
+    }
+
+    function setPhase(newPhase, label) {
+      STATE.phase = newPhase;
+      var btn = document.getElementById('bigSpeakBtn');
+      btn.classList.remove('listening', 'busy', 'speaking');
+      if (newPhase === 'LISTENING') btn.classList.add('listening');
+      else if (newPhase === 'THINKING') btn.classList.add('busy');
+      else if (newPhase === 'SPEAKING') btn.classList.add('speaking');
+      document.getElementById('btnLabel').textContent = label || 'TAP OR PRESS EARPHONE BUTTON TO SPEAK';
+    }
+
+    function currentLangVoiceParam() {
+      return document.getElementById('langSel').value + '|' + document.getElementById('voiceSel').value;
     }
 
     // ---- 1. WEB AUDIO "BEEP, BEEP" INDUSTRIAL EARPHONE ALERT ----
     function ensureAudioUnlocked() {
       if (!STATE.audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
+        var AC = window.AudioContext || window.webkitAudioContext;
         if (AC) STATE.audioCtx = new AC();
       }
       if (STATE.audioCtx && STATE.audioCtx.state === 'suspended') {
@@ -137,82 +175,173 @@
     function playBeepBeep() {
       try {
         ensureAudioUnlocked();
-        const ctx = STATE.audioCtx; if (!ctx) return;
-        [0, 0.22].forEach((offset, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
+        var ctx = STATE.audioCtx; if (!ctx) return;
+        [0, 0.20].forEach(function(offset, idx) {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
           osc.type = 'sine';
           osc.frequency.value = idx === 0 ? 880 : 1175;
           gain.gain.setValueAtTime(0.001, ctx.currentTime + offset);
-          gain.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + offset + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.32, ctx.currentTime + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.15);
           osc.connect(gain); gain.connect(ctx.destination);
           osc.start(ctx.currentTime + offset);
-          osc.stop(ctx.currentTime + offset + 0.18);
+          osc.stop(ctx.currentTime + offset + 0.17);
         });
       } catch (e) {}
     }
 
-    // ---- 2. SPOKEN TTS FEEDBACK DIRECTLY TO BLUETOOTH EARPHONE ----
-    function speakText(text) {
-      STATE.lastSpoken = text;
-      if (!window.speechSynthesis) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = BCP47[document.getElementById('langSel').value] || 'en-US';
-      u.rate = 1.02;
+    // ---- 2. STUDIO-NATURAL GEMINI AUDIO PLAYER (WAV OR RAW L16 PCM -> WAV) ----
+    function base64ToUint8(b64) {
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    function wrapPcm16AsWavBlob(pcmBytes, sampleRate) {
+      var rate = sampleRate || 24000;
+      var header = new ArrayBuffer(44);
+      var v = new DataView(header);
+      function writeStr(off, str) {
+        for (var i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i));
+      }
+      writeStr(0, 'RIFF');
+      v.setUint32(4, 36 + pcmBytes.length, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true);
+      v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true);
+      v.setUint32(28, rate * 2, true);
+      v.setUint16(32, 2, true);
+      v.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      v.setUint32(40, pcmBytes.length, true);
+      return new Blob([header, pcmBytes], { type: 'audio/wav' });
+    }
+
+    function stopCurrentAudio() {
+      if (STATE.currentPlayer) {
+        try { STATE.currentPlayer.pause(); } catch (e) {}
+        STATE.currentPlayer = null;
+      }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+
+    function playNaturalReply(text, audioBase64, audioMime) {
+      STATE.lastSpokenText = text;
+      STATE.lastAudioBase64 = audioBase64 || '';
+      STATE.lastAudioMime = audioMime || '';
+      stopCurrentAudio();
+      // Hard-stop mic before speaking to eliminate acoustic echo loops!
+      if (STATE.recognition) {
+        try { STATE.recognition.abort(); } catch (e) {}
+      }
+
+      setPhase('SPEAKING', 'SPEAKING... (TAP TO INTERRUPT)');
+
+      var finishSpeaking = function() {
+        setTimeout(function() {
+          if (STATE.phase === 'SPEAKING') setPhase('IDLE');
+        }, 600);
+      };
+
+      if (audioBase64) {
+        try {
+          var bytes = base64ToUint8(audioBase64);
+          var mime = String(audioMime || '').toLowerCase();
+          var blob;
+          if (mime.indexOf('l16') !== -1 || mime.indexOf('pcm') !== -1) {
+            var rateMatch = mime.match(/rate=(\d+)/);
+            var sr = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+            blob = wrapPcm16AsWavBlob(bytes, sr);
+          } else {
+            blob = new Blob([bytes], { type: mime || 'audio/wav' });
+          }
+          var url = URL.createObjectURL(blob);
+          var player = new Audio(url);
+          STATE.currentPlayer = player;
+          player.onended = function() { URL.revokeObjectURL(url); finishSpeaking(); };
+          player.onerror = function() { URL.revokeObjectURL(url); speakBrowserFallback(text, finishSpeaking); };
+          player.play().catch(function() { speakBrowserFallback(text, finishSpeaking); });
+          return;
+        } catch (e) {}
+      }
+
+      speakBrowserFallback(text, finishSpeaking);
+    }
+
+    function speakBrowserFallback(text, onDone) {
+      if (!window.speechSynthesis) { if (onDone) onDone(); return; }
+      loadBrowserVoices();
+      var targetCode = BCP47[document.getElementById('langSel').value] || 'en-US';
+      var shortPrefix = targetCode.split('-')[0].toLowerCase();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = targetCode;
+      u.rate = 0.98;
+
+      var matched = STATE.cachedVoices.filter(function(v) {
+        return v.lang && v.lang.toLowerCase().indexOf(shortPrefix) === 0;
+      });
+      var preferred = matched.find(function(v) { return /google|natural|neural|online/i.test(v.name); }) || matched[0];
+      if (preferred) u.voice = preferred;
+
+      u.onend = function() { if (onDone) onDone(); };
+      u.onerror = function() { if (onDone) onDone(); };
       window.speechSynthesis.speak(u);
     }
 
-    // ---- 3. WAKE LOCK + BLUETOOTH EARPHONE PLAY/PAUSE MEDIA SESSION ----
+    function replayLastAudio() {
+      if (!STATE.lastSpokenText) return logMsg('No response to repeat yet.');
+      playNaturalReply(STATE.lastSpokenText, STATE.lastAudioBase64, STATE.lastAudioMime);
+    }
+
+    // ---- 3. WAKE LOCK + BLUETOOTH EARPHONE MEDIA SESSION ----
     async function activateHandsFreeHardware() {
       ensureAudioUnlocked();
-      // Keep screen awake so earphone polling & Bluetooth button stay active hands-free
       if (navigator.wakeLock && !STATE.wakeLock) {
         try {
           STATE.wakeLock = await navigator.wakeLock.request('screen');
           document.getElementById('wakePill').textContent = 'WakeLock ON';
           document.getElementById('wakePill').className = 'pill pill-ok';
-          STATE.wakeLock.addEventListener('release', () => {
+          STATE.wakeLock.addEventListener('release', function() {
             STATE.wakeLock = null;
             document.getElementById('wakePill').textContent = 'WakeLock Off';
             document.getElementById('wakePill').className = 'pill pill-warn';
           });
         } catch (e) {}
       }
-      // Register Media Session so Bluetooth earphone Play/Pause button triggers voice capture!
       if ('mediaSession' in navigator && !STATE.silentAudio) {
         try {
-          // Tiny 0.5s silent WAV data URI keeps Android Chrome media focus on this companion
-          const silentWav = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+          var silentWav = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
           STATE.silentAudio = new Audio(silentWav);
           STATE.silentAudio.loop = true;
           STATE.silentAudio.volume = 0.01;
-          STATE.silentAudio.play().catch(() => {});
-          navigator.mediaSession.metadata = new MediaMetadata({ title: 'PlantOps Earphone Copilot', artist: 'Hands-Free Mode' });
-          navigator.mediaSession.setActionHandler('play', () => toggleListening());
-          navigator.mediaSession.setActionHandler('pause', () => toggleListening());
+          STATE.silentAudio.play().catch(function() {});
+          navigator.mediaSession.metadata = new MediaMetadata({ title: 'PlantOps Gemini Copilot', artist: 'Hands-Free Mode' });
+          navigator.mediaSession.setActionHandler('play', function() { toggleListening(); });
+          navigator.mediaSession.setActionHandler('pause', function() { toggleListening(); });
         } catch (e) {}
       }
     }
 
-    function togglePocketDim() {
-      document.body.classList.toggle('dim-overlay');
-    }
+    function togglePocketDim() { document.body.classList.toggle('dim-overlay'); }
 
-    // ---- 4. DUAL TRANSPORT: BRIDGE (ZERO-CORS WORKSPACE) OR DIRECT API ----
-    window.addEventListener('message', (evt) => {
-      const m = evt.data; if (!m) return;
+    // ---- 4. WORKSPACE BRIDGE & DIRECT TRANSPORT ----
+    window.addEventListener('message', function(evt) {
+      var m = evt.data; if (!m) return;
       if (m.type === 'COPILOT_BRIDGE_READY') {
         STATE.mode = 'BRIDGE';
-        document.getElementById('connPill').textContent = 'Workspace Linked (' + (m.user ? m.user.full_name : 'OK') + ')';
+        document.getElementById('connPill').textContent = 'Linked (' + (m.user ? m.user.full_name.split(' ')[0] : 'OK') + ')';
         document.getElementById('connPill').className = 'pill pill-ok';
         if (m.defaultLine) document.getElementById('lineSel').value = m.defaultLine;
         if (m.activeTicketCode) setActiveTicket(m.activeTicketCode);
         logMsg('Connected securely through your Workspace PlantOps session.');
         startReplyPolling();
       } else if (m.type === 'COPILOT_BRIDGE_RES' && STATE.pendingReqs[m.reqId]) {
-        const cb = STATE.pendingReqs[m.reqId];
+        var cb = STATE.pendingReqs[m.reqId];
         delete STATE.pendingReqs[m.reqId];
         if (m.ok) cb.resolve(m.data); else cb.reject(new Error(m.error || 'Bridge error'));
       }
@@ -220,39 +349,47 @@
 
     function callBackend(fn, args) {
       if (STATE.mode === 'BRIDGE' && window.opener && !window.opener.closed) {
-        return new Promise((resolve, reject) => {
-          const reqId = STATE.reqSeq++;
-          STATE.pendingReqs[reqId] = { resolve, reject };
-          window.opener.postMessage({ type: 'COPILOT_BRIDGE_RPC', reqId, fn, args }, '*');
-          setTimeout(() => { if (STATE.pendingReqs[reqId]) { delete STATE.pendingReqs[reqId]; reject(new Error('Request timeout')); } }, 25000);
+        return new Promise(function(resolve, reject) {
+          var reqId = STATE.reqSeq++;
+          STATE.pendingReqs[reqId] = { resolve: resolve, reject: reject };
+          window.opener.postMessage({ type: 'COPILOT_BRIDGE_RPC', reqId: reqId, fn: fn, args: args }, '*');
+          setTimeout(function() {
+            if (STATE.pendingReqs[reqId]) {
+              delete STATE.pendingReqs[reqId];
+              reject(new Error('Request timeout (30s)'));
+            }
+          }, 30000);
         });
       }
       if (STATE.mode === 'DIRECT' && STATE.directUrl) {
-        const actionMap = { apiVoiceCopilotTurn: 'copilot_turn', apiPollCopilotUpdates: 'copilot_poll' };
+        var actionMap = { apiVoiceCopilotTurn: 'copilot_turn', apiPollCopilotUpdates: 'copilot_poll' };
         return fetch(STATE.directUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(Object.assign({ action: actionMap[fn], token: STATE.token }, args))
-        }).then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error); return j.data; });
+        }).then(function(r) { return r.json(); }).then(function(j) {
+          if (!j.ok) throw new Error(j.error);
+          return j.data;
+        });
       }
       return Promise.reject(new Error('Not connected to PlantOps Hub.'));
     }
 
     async function loginDirect() {
-      const url = document.getElementById('directUrl').value.trim();
-      const badge = document.getElementById('directBadge').value.trim();
-      const pin = document.getElementById('directPin').value.trim();
+      var url = document.getElementById('directUrl').value.trim();
+      var badge = document.getElementById('directBadge').value.trim();
+      var pin = document.getElementById('directPin').value.trim();
       if (!url) return logMsg('Paste your Apps Script /exec URL first.');
       try {
-        const r = await fetch(url, {
+        var r = await fetch(url, {
           method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ action: 'copilot_login', badge_code: badge, pin: pin })
         });
-        const j = await r.json();
+        var j = await r.json();
         if (!j.ok) throw new Error(j.error);
         STATE.mode = 'DIRECT'; STATE.directUrl = url; STATE.token = j.data.token;
         document.getElementById('directAuthBox').classList.add('hidden');
-        document.getElementById('connPill').textContent = 'Direct OK (' + j.data.user.full_name + ')';
+        document.getElementById('connPill').textContent = 'Direct OK (' + j.data.user.full_name.split(' ')[0] + ')';
         document.getElementById('connPill').className = 'pill pill-ok';
         logMsg('Authenticated via Direct Mode as ' + j.data.user.full_name);
         startReplyPolling();
@@ -262,97 +399,145 @@
     function setActiveTicket(code) {
       STATE.activeTicket = code || '';
       document.getElementById('ticketBadge').textContent = code
-        ? ('Active Ticket: ' + code + ' — Polling for Google Chat replies every 12s')
-        : 'Ready for new breakdown or guidance';
+        ? ('Active Ticket: ' + code + ' — Polling for replies every 12s')
+        : 'Ready - Half-Duplex Echo Protection ON';
     }
 
-    // ---- 5. VOICE CAPTURE & COPILOT TURN ----
+    // ---- 5. STRICT HALF-DUPLEX SINGLE-SHOT VOICE CAPTURE (FIXES ANDROID SPAM) ----
     function toggleListening() {
       activateHandsFreeHardware();
-      if (STATE.listening && STATE.recognition) {
-        STATE.recognition.stop();
+
+      // Never queue overlapping requests while Gemini + Drive are working
+      if (STATE.phase === 'THINKING') return;
+
+      // Allow natural barge-in: tapping while speaking stops audio and listens immediately
+      if (STATE.phase === 'SPEAKING') {
+        stopCurrentAudio();
+        setPhase('IDLE');
+      }
+
+      if (STATE.phase === 'LISTENING' && STATE.recognition) {
+        try { STATE.recognition.stop(); } catch (e) {}
         return;
       }
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { logMsg('Web Speech API not supported in this browser. Use Chrome on Android/Desktop.'); return; }
 
-      const rec = new SR();
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        logMsg('Web Speech API not supported in this browser. Use Chrome on Android/Desktop.');
+        return;
+      }
+
+      var rec = new SR();
       STATE.recognition = rec;
+      STATE.turnCaptured = false;
       rec.lang = BCP47[document.getElementById('langSel').value] || 'en-US';
-      rec.interimResults = false; rec.maxAlternatives = 1;
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
 
-      rec.onstart = () => {
-        STATE.listening = true;
-        document.getElementById('bigSpeakBtn').classList.add('listening');
-        document.getElementById('btnLabel').textContent = 'LISTENING... SPEAK NOW';
+      rec.onstart = function() {
+        setPhase('LISTENING', 'LISTENING (' + rec.lang + ')... SPEAK NOW');
         playBeepBeep();
       };
-      rec.onend = () => {
-        STATE.listening = false;
-        document.getElementById('bigSpeakBtn').classList.remove('listening');
-        document.getElementById('btnLabel').textContent = 'TAP OR PRESS EARPHONE BUTTON TO SPEAK';
+
+      rec.onend = function() {
+        if (!STATE.turnCaptured && STATE.phase === 'LISTENING') {
+          setPhase('IDLE');
+        }
       };
-      rec.onerror = (e) => { logMsg('Mic error: ' + e.error); };
-      rec.onresult = async (e) => {
-        const transcript = e.results[0][0].transcript;
+
+      rec.onerror = function(e) {
+        if (e.error !== 'aborted') logMsg('Mic: ' + e.error);
+        if (!STATE.turnCaptured) setPhase('IDLE');
+      };
+
+      rec.onresult = function(e) {
+        // Strict single-shot guard: ignore duplicates & partial Android fragments!
+        if (STATE.turnCaptured || STATE.phase !== 'LISTENING') return;
+
+        var finalParts = [];
+        for (var i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal && e.results[i][0] && e.results[i][0].transcript) {
+            finalParts.push(e.results[i][0].transcript.trim());
+          }
+        }
+        var transcript = finalParts.join(' ').trim();
+        if (!transcript) return;
+
+        STATE.turnCaptured = true;
+        try { rec.stop(); } catch (err) {}
         logMsg('You said: "' + transcript + '"');
-        await handleSpokenTurn(transcript);
+        handleSpokenTurn(transcript);
       };
-      rec.start();
+
+      try {
+        rec.start();
+      } catch (err) {
+        logMsg('Could not start mic: ' + err.message);
+        setPhase('IDLE');
+      }
     }
 
     async function handleSpokenTurn(transcript) {
-      document.getElementById('btnLabel').textContent = 'ANALYZING DRIVE & ALERTING CHAT...';
+      setPhase('THINKING', 'GEMINI IS THINKING...');
       try {
-        const res = await callBackend('apiVoiceCopilotTurn', {
+        var res = await callBackend('apiVoiceCopilotTurn', {
           raw_text: transcript,
-          lang: document.getElementById('langSel').value,
+          lang: currentLangVoiceParam(),
           line_code: document.getElementById('lineSel').value,
           active_ticket_code: STATE.activeTicket
         });
         STATE.lastPollIso = res.timestamp || new Date().toISOString();
+
+        if (res.ai_models) {
+          document.getElementById('aiPill').textContent = res.ai_powered ? res.ai_models : 'Fallback Mode';
+        }
         if (res.intent === 'CLOSED') {
           setActiveTicket('');
-        } else if (res.ticket_code) {
+        } else if (res.ticket_code && (res.intent === 'NEW_TICKET' || res.intent === 'FOLLOW_UP')) {
           setActiveTicket(res.ticket_code);
         }
-        const spoken = res.guidance_spoken || res.guidance_en;
-        logMsg('Copilot (' + res.ticket_code + '): ' + spoken);
-        playBeepBeep();
-        speakText(spoken);
+
+        var spoken = res.guidance_spoken || res.guidance_en;
+        var tag = res.ticket_code ? (res.intent + ' / ' + res.ticket_code) : res.intent;
+        logMsg('Copilot (' + tag + '): ' + spoken);
+        playNaturalReply(spoken, res.audio_base64, res.audio_mime);
       } catch (err) {
         logMsg('Error: ' + err.message);
-        speakText('Error: ' + err.message);
-      } finally {
-        document.getElementById('btnLabel').textContent = 'TAP OR PRESS EARPHONE BUTTON TO SPEAK';
+        setPhase('IDLE');
       }
     }
 
     function sendQuickClose() {
+      if (STATE.phase === 'THINKING') return;
       if (!STATE.activeTicket) { logMsg('No active ticket to close.'); return; }
-      handleSpokenTurn('Close ticket, issue resolved and machine running again.');
+      handleSpokenTurn('Close ticket, issue resolved and machine is running again.');
     }
 
     // ---- 6. BACKGROUND POLLING FOR GOOGLE CHAT / ENGINEER REPLIES ("BEEP, BEEP!") ----
     function startReplyPolling() {
       if (STATE.pollTimer) clearInterval(STATE.pollTimer);
-      STATE.pollTimer = setInterval(async () => {
-        if (!STATE.activeTicket || STATE.listening) return;
+      STATE.pollTimer = setInterval(async function() {
+        if (!STATE.activeTicket || STATE.phase !== 'IDLE' || STATE.polling) return;
+        STATE.polling = true;
         try {
-          const res = await callBackend('apiPollCopilotUpdates', {
+          var res = await callBackend('apiPollCopilotUpdates', {
             ticket_code: STATE.activeTicket,
             since_iso: STATE.lastPollIso,
-            lang: document.getElementById('langSel').value
+            lang: currentLangVoiceParam()
           });
           if (res.latest_ts) STATE.lastPollIso = res.latest_ts;
           if (res.updates && res.updates.length > 0) {
-            res.updates.forEach(u => {
-              logMsg('UPDATE from ' + u.author_name + ': ' + u.message_en);
-              playBeepBeep();
-              setTimeout(() => speakText('Beep, Beep! ' + u.spoken_text), 450);
-            });
+            var u = res.updates[res.updates.length - 1];
+            logMsg('UPDATE from ' + u.author_name + ': ' + u.message_en);
+            playBeepBeep();
+            setTimeout(function() {
+              playNaturalReply(u.spoken_text, u.audio_base64, u.audio_mime);
+            }, 450);
           }
-        } catch (e) {}
+        } catch (e) {} finally {
+          STATE.polling = false;
+        }
       }, 12000);
     }
 
